@@ -1,0 +1,11 @@
+matplotlib
+geopandas
+sqlalchemy
+rasterio
+shapely
+numpy
+pandas
+fiona
+psycopg2
+python-dotenv
+geoalchemy2
