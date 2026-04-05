@@ -1,91 +1,90 @@
-## Dependencies
-- Docker
-- Docker Compose
-- Git
+# 🥥 Capstone 15
 
-## Instalasi Lokal
+## Struktur Repositori
 
-1. Copy file environment dan sesuaikan dengan konfigurasi lokal masing-masing:
-   ```bash
-   cp .env.example .env
-   ```
-2. Set Up Docker Compose:
-   ```bash
-   docker-compose up -d
-   ```
-3. Cek apakah container berjalan:
-   ```bash
-   docker-compose ps
-   ```
+- **`/backend`**: Berisi skrip Python (`gis_engine.py`) untuk geoprocessing (pemotongan batas, perhitungan Elevasi/Slope, masking infrastruktur) dan konfigurasi Docker.
+- **`/frontend`**: Berisi *dashboard* UI HTML/JS menggunakan Cesium untuk memvisualisasikan hasil (Layer Vektor & Raster) secara interaktif 3D.
+- **`/data`**: Folder penyimpanan spasial.
+  - `/raw`: Tempat meletakkan data mentah (misal: file `.tif` DEMNAS).
+  - `/processed`: Tempat hasil *generate* otomatis (PNG, TopoJSON) yang akan dibaca oleh Frontend.
 
-4. **Akses Internal Team**:
-   - Frontend Mock: `http://<IP-SERVER>:8080`
-   - Backend Mock: `http://<IP-SERVER>:8080/api/`
+---
 
-## Workflow Git & Standar Operasional
+## Prasyarat (Prerequisites)
 
-### Secrets
-Dilarang memasukkan password database, API Key, atau token apapun ke dalam Git!
-Semua *secret* murni hanya boleh disimpan di file `.env` di masing-masing laptop developer (file ini sudah di-ignore secara global melalui `.gitignore`).
+1. **[Docker Desktop](https://www.docker.com/products/docker-desktop)**.
+2. **[Node.js](https://nodejs.org/)**.
+3. Extension **Live Server** di VS Code.
 
-### Branching Git
-- `main`: Lingkungan Production. Branch ini protected dan tidak boleh direct push.
-- `development`: Branch utama untuk proses development tim.
-- `feature/<nama-fitur>` atau `fix/<nama-bug>`: Branch team dev bekerja.
+---
 
-### Alur Kerja Developer
+## Cara Menjalankan Proyek (Langkah Demi Langkah)
 
-Karena branch `main` dan `development` terproteksi, semua anggota tim Wajib mengikuti flow ini:
+### Langkah 1: Persiapan Konfigurasi Lokal
+1. *Clone* repositori ini.
+2. Duplikat file `.env.example` yang ada di luar folder (root) dan ubah namanya menjadi **`.env`**.
+3. Buka file `.env` tersebut dan masukkan token Cesium Ion milik masing masing (Dapatkan dari [cesium.com/ion](https://ion.cesium.com/)).
 
-1. **Pastikan Selalu Update**:
-   Sebelum mulai ngoding fitur baru, pastikan berada di branch `development` dan pull kode terbaru dari server:
-   ```bash
-   git checkout development
-   git pull origin development
-   ```
-2. **Buat Branch Khusus sesuai task**:
-   Buat cabang baru berdasarkan nama fitur:
-   ```bash
-   git checkout -b feature/nama-fitur-anda
-   # atau untuk perbaikan bug:
-   git checkout -b fix/nama-bug-anda
-   ```
-3. **Ngoding & Commit**:
-   Lakukan perubahan pada file *Frontend* atau *Backend*. Jika sudah selesai lakukan (*commit*):
-   ```bash
-   git add .
-   git commit -m "feat: Niat Baik"
-   ```
-4. **Push ke GitHub**:
-   push *branch* ke server GitHub:
-   ```bash
-   git push origin feature/nama-fitur
-   ```
-5. **Buat Pull Request (PR)**:
-   - Buka website Github Repositori CAPS15.
-   - Klik tombol hijau **Compare & pull request** yang muncul.
-   - Arahkan target merge: `feature/nama-fitur-anda` ➔ ke ➔ `development`.
-   - Minta setidaknya satu anggota tim lain (reviewer) untuk memeriksa kode (*Approve*).
-   - Setelah di-ACC, klik **Merge Pull Request**.
+### Langkah 2: Menyalakan Mesin Docker (Database & Python)
+Buka terminal di dalam folder utama proyek (root), lalu jalankan:
+```
+docker-compose up -d
+```
 
-6. **Hapus Branch Lama (Opsional)**:
-   Agar rapi, hapus branch lokal yang sudah selesai:
-   ```bash
-   git checkout development
-   git branch -d feature/nama-fitur
-   ```
-   Lalu ulangi lagi pekerjaan dari Langkah 1 untuk mengambil fitur yang sudah merged.
+### Langkah 3: Persiapan Data (Raster & Vektor)
+Karena ukuran data spasial sangat besar, data tidak diunggah ke GitHub. Lakukan ini di laptop masing-masing.
+Download dan masukkan ke folder folder berikut:
 
-# Info
+Raster: Masukkan file DEMNAS_xxxx.tif ke dalam folder data/raw/elevasi/. Cari di (https://tanahair.indonesia.go.id/portal-web/unduh/demnas)
 
-## Arsitektur Testing Server (Docker & Nginx)
+Vektor: 
+infrastruktur : https://download.geofabrik.de/asia/indonesia/sumatra.html (contoh sumatra nunggu vps). letakkan di dalam folder data/raw/infrastruktur/
+hanya pindahkan file yang di namanya ada:
+- Roads
+- Waterways
+- Water_A
+- Railways
+- Buildings
+- Landuse
 
-1. **Docker Compose (`docker-compose.yml`)**:
-   *Docker Compose* digunakan untuk kontenerisasi kode Frontend dan Backend ke dalam "kontainer" yang masing-masing jalan di jaringan `gis_network`. 
-   Dengan Docker, tim Frontend gak perlu ribet instal backend stack di PC mereka untuk mengetes Endpoint, begitupun sebaliknya, cukup jalankan `docker-compose up -d`.
+Batas Wilayah : https://geoservices.big.go.id/portal/home/item.html?id=38f5b7a705b44f959bd25cb99680f78e. buat folder bernama "indonesia.gdb" di dalam data/raw/batas wilayah/. ektrak hasil download dan letakkan isinya di dalam indonesia.gdb
 
-2. **Nginx Reverse Proxy (`nginx/nginx.conf`)**:
-   Karena Frontend dan Backend jalan di `gis_network`, kita memerlukan **Gateway** agar _browser_ bisa mengakses mereka berdua dengan satu IP dan satu Port saja.
-   Inilah tugas container Nginx. Nginx menyala pada port **8080** dan bertugas mengatur (*traffic router*):
-   - Jika ada akses ke URL utama `/` (contoh: `http://<IP-SERVER>:8080`), Nginx secara otomatis meneruskannya ke dalam kontainer **Frontend**.
-   - Jika ada akses ke endpoint `/api/`, Nginx meneruskannya ke dalam kontainer **Backend**.
+### Langkah 4: Install Mapshaper
+Install mapshaper di terminal di lokal masing-masing.
+```
+npm install -g mapshaper
+```
+
+### Langkah 5: Eksekusi Pipeline Geoprocessing
+Opsi A: Menggunakan Virtual Environment Lokal (Rekomendasi)
+
+```
+cd backend
+python -m venv venv
+# Aktivasi venv (Windows):
+venv\Scripts\activate
+# Aktivasi venv (Mac/Linux):
+source venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+Opsi B: Menggunakan Docker (Jika lokal gagal)
+Jika menggunakan Opsi B, ganti awalan perintah python di Langkah 5 & 6 menjadi docker exec -it capstone_python bash -c "python [app]or[scripts]/[nama_file].py".
+
+### Langkah 5: Load Data ke Database
+Jalankan skrip ini untuk menyuntikkan data Vektor (Batas Wilayah & Infrastruktur) ke dalam PostGIS:
+
+# Pastikan venv aktif jika pakai Opsi A
+python scripts/db_loader.py
+
+### Langkah 6: Eksekusi Pipeline Geoprocessing
+Jalankan engine utama untuk memotong lahan dan menghasilkan 8 Layer Kesesuaian Lahan:
+
+python app/gis_engine.py
+
+### Langkah 7: Menampilkan Hasil di Frontend
+Buka folder frontend/app/.
+
+Klik kanan pada file index.html dan pilih "Open with Live Server".
+

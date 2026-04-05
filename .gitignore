@@ -1,26 +1,46 @@
-# Dependencies
-node_modules/
-/vendor/
-*.exe
+# ==========================================
+# 1. Lingkungan Python & Sistem
+# ==========================================
+backend/venv/
+backend/__pycache__/
+*.pyc
+.DS_Store
+__pycache__/
 
-# Environments
+# ==========================================
+# 2. Konfigurasi Lokal & Rahasia
+# ==========================================
 .env
 
-# Build outputs
-/dist/
-/build/
-/out/
+# ==========================================
+# 3. Data Mentah (Raw Data) - JANGAN DI-PUSH!
+# ==========================================
+# Abaikan semua Raster DEMNAS
+data/raw/**/*.tif
 
-# OS generated files
-.DS_Store
-Thumbs.db
+# Abaikan semua Vektor Infrastruktur (Shapefiles)
+data/raw/**/*.shp
+data/raw/**/*.dbf
+data/raw/**/*.shx
+data/raw/**/*.prj
+data/raw/**/*.cpg
 
-# IDEs and Editors
-.idea/
-.vscode/
-*.swp
-*.swo
+# Abaikan seluruh folder Geodatabase beserta isinya (indonesia.gdb)
+data/raw/**/*.gdb/
+data/raw/**/*.gdb/*
 
-# Docker
-.docker/
-docker-compose.override.yml
+# ==========================================
+# 4. Data Olahan (Processed Data) - JANGAN DI-PUSH!
+# ==========================================
+data/processed/**/*.tif
+data/processed/**/*.png
+data/processed/**/*.geojson
+data/processed/**/*.topojson
+data/processed/**/*.shp
+
+# ==========================================
+# 5. Pengecualian (Exceptions)
+# ==========================================
+# Tetap lacak file .gitkeep agar folder kosong tidak hilang dari GitHub saat di-clone
+!data/raw/**/.gitkeep
+!data/processed/**/.gitkeep

@@ -2,35 +2,34 @@ version: '3.8'
 
 services:
   backend:
-    image: alpine:latest
-    container_name: caps15-backend
-    working_dir: /app
+    build: 
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: capstone_python
     volumes:
-      - ./backend:/app
-    command: tail -f /dev/null
-    networks:
-      - gis_network
-
-  frontend:
-    image: alpine:latest
-    container_name: caps15-frontend
-    working_dir: /app
-    volumes:
-      - ./frontend:/app
-    command: tail -f /dev/null
-
-  nginx:
-    image: nginx:alpine
-    container_name: caps15-nginx
-    ports:
-      - "8080:80"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./:/workspace  
+    working_dir: /workspace
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD:-rahasia}
+      - DB_NAME=${DB_NAME:-kelapa_db}
     depends_on:
-      - frontend
-      - backend
-    networks:
-      - gis_network
-networks:
-  gis_network:
-    driver: bridge
+      - db
+
+  # 2. Kontainer Database PostGIS 
+  db:
+    image: postgis/postgis:15-3.3
+    container_name: capstone_postgis
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-rahasia}
+      POSTGRES_DB: ${DB_NAME:-kelapa_db}
+    ports:
+      - "5433:5432" 
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+volumes:
+  pg_data:
