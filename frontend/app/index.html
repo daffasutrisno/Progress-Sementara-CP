@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Coconut Suitability Dashboard</title>
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.114/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+  <style>
+    html, body, #cesiumContainer { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    #layerPanel { position: absolute; top: 15px; left: 15px; background: rgba(20, 20, 20, 0.9); color: #ecf0f1; padding: 15px 20px; border-radius: 8px; font-family: 'Segoe UI', sans-serif; z-index: 999; border: 1px solid #444; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+    #layerPanel h3 { margin: 0 0 10px 0; font-size: 15px; border-bottom: 1px solid #7f8c8d; padding-bottom: 8px;}
+    .layer-group { margin-bottom: 15px; }
+    .layer-group-title { font-size: 12px; color: #bdc3c7; margin-bottom: 5px; text-transform: uppercase; font-weight: bold;}
+    .layer-option { display: flex; align-items: center; margin-bottom: 8px; cursor: pointer; font-size: 14px;}
+    .layer-option input { margin-right: 10px; cursor: pointer;}
+    .color-box { width: 14px; height: 14px; margin-right: 10px; border-radius: 3px; border: 1px solid #aaa; }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+  
+  <div id="layerPanel">
+      <h3>Analisis Lahan Bengkalis</h3>
+      
+      <div class="layer-group">
+          <div class="layer-group-title">Area Kesesuaian Fisik</div>
+          <label class="layer-option">
+              <input type="checkbox" id="toggle-elevasi">
+              <span class="color-box" style="background:#27ae60;"></span> 1. Elevasi Sesuai (<= 400m)
+          </label>
+          <label class="layer-option">
+              <input type="checkbox" id="toggle-slope">
+              <span class="color-box" style="background:#d35400;"></span> 2. Tanah Datar (Slope <= 10°)
+          </label>
+      </div>
+
+      <div class="layer-group">
+          <div class="layer-group-title">Infrastruktur Penghalang</div>
+          <label class="layer-option"><input type="checkbox" id="toggle-roads"><span class="color-box" style="background:#e74c3c;"></span> 3. Jalan Raya</label>
+          <label class="layer-option"><input type="checkbox" id="toggle-buildings"><span class="color-box" style="background:#f1c40f;"></span> 4. Bangunan</label>
+          <label class="layer-option"><input type="checkbox" id="toggle-railways"><span class="color-box" style="background:#8e44ad;"></span> 5. Rel Kereta</label>
+          <label class="layer-option"><input type="checkbox" id="toggle-waterways"><span class="color-box" style="background:#3498db;"></span> 6. Jalur Air</label>
+          <label class="layer-option"><input type="checkbox" id="toggle-water"><span class="color-box" style="background:#2980b9;"></span> 7. Perairan (Danau/Laut)</label>
+          <label class="layer-option"><input type="checkbox" id="toggle-landuse"><span class="color-box" style="background:#95a5a6;"></span> 8. Lahan Terpakai Lain</label>
+      </div>
+  </div>
+
+<script>
+    Cesium.Ion.defaultAccessToken = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI3NjFhZDBmYy1iZDlhLTQ3YmQtYTBmMC0zMWI4MTg0YjdmNWYiLCJpZCI6Mzk0MjA3LCJpYXQiOjE3NzMzMjk4MzR9.2vULKDbHvzDK1Ct5vw_ZQZh3Vu4zKB-ncsUU93Y-hno';
+    
+    // Inisialisasi Viewer
+    const viewer = new Cesium.Viewer('cesiumContainer', { 
+        terrain: Cesium.Terrain.fromWorldTerrain(), 
+        baseLayerPicker: false, animation: false, timeline: false 
+    });
+    viewer.scene.globe.enableLighting = true;
+
+    const processedDir = '../../data/processed/';
+    const loadedLayers = {};
+    
+    const layerConfigs = {
+        'toggle-elevasi': { path: processedDir + 'layer_elevasi_bengkalis.topojson', color: '#27ae60', alpha: 0.5 },
+        'toggle-slope': { path: processedDir + 'layer_slope_bengkalis.topojson', color: '#d35400', alpha: 0.5 },
+        'toggle-roads': { path: processedDir + 'layer_roads_clipped_bengkalis.topojson', color: '#e74c3c', alpha: 0.8 },
+        'toggle-buildings': { path: processedDir + 'layer_buildings_clipped_bengkalis.topojson', color: '#f1c40f', alpha: 0.8 },
+        'toggle-railways': { path: processedDir + 'layer_railways_clipped_bengkalis.topojson', color: '#8e44ad', alpha: 0.8 },
+        'toggle-waterways': { path: processedDir + 'layer_waterways_clipped_bengkalis.topojson', color: '#3498db', alpha: 0.8 },
+        'toggle-water': { path: processedDir + 'layer_water_clipped_bengkalis.topojson', color: '#2980b9', alpha: 0.8 },
+        'toggle-landuse': { path: processedDir + 'layer_landuse_clipped_bengkalis.topojson', color: '#95a5a6', alpha: 0.8 }
+    };
+
+    let isCameraFlown = false; // Flag penanda agar kamera tidak terbang berkali-kali
+
+    function toggleLayer(id) {
+        const checkbox = document.getElementById(id);
+        const isChecked = checkbox.checked;
+
+        if (isChecked) {
+            if (!loadedLayers[id]) {
+                const config = layerConfigs[id];
+                Cesium.GeoJsonDataSource.load(config.path, {
+                    clampToGround: true,
+                    fill: Cesium.Color.fromCssColorString(config.color).withAlpha(config.alpha),
+                    stroke: Cesium.Color.fromCssColorString(config.color),
+                    strokeWidth: 2
+                }).then(function(ds) {
+                    viewer.dataSources.add(ds);
+                    loadedLayers[id] = ds;
+                    
+                    // TERBANG OTOMATIS KE LAYER PERTAMA YANG DILOAD (Tanpa hardcode koordinat!)
+                    if (!isCameraFlown) {
+                        viewer.flyTo(ds);
+                        isCameraFlown = true;
+                    }
+                }).catch(function(error) {
+                    console.warn("Data Kosong:", config.path);
+                    alert("Data ini tidak ditemukan (atau kosong) di wilayah yang dipilih.");
+                    checkbox.checked = false; 
+                });
+            } else {
+                loadedLayers[id].show = true;
+            }
+        } else {
+            if (loadedLayers[id]) loadedLayers[id].show = false;
+        }
+    }
+
+    Object.keys(layerConfigs).forEach(id => {
+        document.getElementById(id).addEventListener('change', () => toggleLayer(id));
+        if (document.getElementById(id).checked) toggleLayer(id);
+    });
+  </script>
+</body>
+</html>
